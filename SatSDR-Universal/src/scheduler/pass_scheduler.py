@@ -146,12 +146,18 @@ class PassScheduler:
 
         raw_passes = payload.get("passes", []) if isinstance(payload, dict) else payload
         if not isinstance(raw_passes, list):
-            raise ValueError("Schedule payload must be a list of passes or a dict with 'passes'.")
+            raise ValueError(
+                "Schedule payload must be a list of passes or a dict with 'passes'."
+            )
 
         queued = 0
         for item in raw_passes:
             decoder = item.get("decoder") or default_decoder
-            frequency = item.get("frequency") or item.get("nominal_freq_hz") or default_frequency
+            frequency = (
+                item.get("frequency")
+                or item.get("nominal_freq_hz")
+                or default_frequency
+            )
             if not decoder or frequency is None:
                 raise ValueError(
                     f"Missing decoder or frequency for pass '{item.get('satellite', 'unknown')}'."
@@ -164,7 +170,12 @@ class PassScheduler:
                 "los": item["los"],
                 "max_elevation_deg": item.get("max_elevation_deg", item.get("max_el")),
             }
-            for extra_key in ("norad", "duration_s", "doppler_curve", "max_doppler_shift_hz"):
+            for extra_key in (
+                "norad",
+                "duration_s",
+                "doppler_curve",
+                "max_doppler_shift_hz",
+            ):
                 if extra_key in item and item[extra_key] is not None:
                     event[extra_key] = item[extra_key]
 

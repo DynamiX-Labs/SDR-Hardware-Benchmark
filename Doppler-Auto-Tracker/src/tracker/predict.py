@@ -96,7 +96,9 @@ def resolve_satsdr_defaults(
     sat_config_path: Optional[Union[str, Path]] = None,
 ) -> Optional[Dict[str, Any]]:
     """Look up decoder and nominal frequency defaults from SatSDR-Universal's satellites.yaml."""
-    cfg_path = Path(sat_config_path) if sat_config_path else _default_satsdr_config_path()
+    cfg_path = (
+        Path(sat_config_path) if sat_config_path else _default_satsdr_config_path()
+    )
     if not cfg_path or not cfg_path.exists():
         return None
 
@@ -108,10 +110,16 @@ def resolve_satsdr_defaults(
         if not isinstance(group_entries, dict):
             continue
         for entry_name, entry_cfg in group_entries.items():
-            if _normalize_sat_name(entry_name) == target_norm and isinstance(entry_cfg, dict):
+            if _normalize_sat_name(entry_name) == target_norm and isinstance(
+                entry_cfg, dict
+            ):
                 return {
                     "decoder": entry_cfg.get("decoder"),
-                    "frequency": float(entry_cfg["frequency"]) if "frequency" in entry_cfg else None,
+                    "frequency": (
+                        float(entry_cfg["frequency"])
+                        if "frequency" in entry_cfg
+                        else None
+                    ),
                     "modulation": entry_cfg.get("modulation"),
                 }
     return None
@@ -144,7 +152,9 @@ def _finalize_pass(current_pass: Dict[str, Any], los_dt: datetime) -> Dict[str, 
     return current_pass
 
 
-def _serialize_pass(pass_info: Dict[str, Any], include_doppler_curve: bool = True) -> Dict[str, Any]:
+def _serialize_pass(
+    pass_info: Dict[str, Any], include_doppler_curve: bool = True
+) -> Dict[str, Any]:
     """Convert pass dictionary fields into JSON-serializable primitives."""
     serialized: Dict[str, Any] = {
         "satellite": pass_info["satellite"],
@@ -154,10 +164,19 @@ def _serialize_pass(pass_info: Dict[str, Any], include_doppler_curve: bool = Tru
         "duration_s": pass_info["duration_s"],
         "max_el": round(float(pass_info["max_el"]), 2),
         "max_el_time": _format_iso_utc(pass_info.get("max_el_time")),
-        "max_el_az": round(float(pass_info["max_el_az"]), 2) if "max_el_az" in pass_info else None,
+        "max_el_az": (
+            round(float(pass_info["max_el_az"]), 2)
+            if "max_el_az" in pass_info
+            else None
+        ),
         "quality": pass_info.get("quality", ""),
     }
-    for optional_key in ("nominal_freq_hz", "max_doppler_shift_hz", "aos_doppler_shift_hz", "los_doppler_shift_hz"):
+    for optional_key in (
+        "nominal_freq_hz",
+        "max_doppler_shift_hz",
+        "aos_doppler_shift_hz",
+        "los_doppler_shift_hz",
+    ):
         if optional_key in pass_info:
             serialized[optional_key] = pass_info[optional_key]
     if include_doppler_curve and "doppler_curve" in pass_info:
@@ -214,7 +233,11 @@ class PassPredictor:
         calc = DopplerCalculator(
             tle["line1"], tle["line2"], self.obs_lat, self.obs_lon, self.obs_alt
         )
-        now = _ensure_utc(start_time) if start_time is not None else datetime.now(timezone.utc)
+        now = (
+            _ensure_utc(start_time)
+            if start_time is not None
+            else datetime.now(timezone.utc)
+        )
         end = now + timedelta(hours=hours_ahead)
         step = timedelta(seconds=time_step_s)
 
@@ -258,7 +281,9 @@ class PassPredictor:
             passes.append(_finalize_pass(current_pass, dt))
 
         if nominal_freq_hz is not None and passes:
-            self.attach_doppler_curves(tle, passes, nominal_freq_hz, step_s=doppler_step_s)
+            self.attach_doppler_curves(
+                tle, passes, nominal_freq_hz, step_s=doppler_step_s
+            )
 
         return passes
 
@@ -327,7 +352,9 @@ class PassPredictor:
     ) -> List[Dict[str, Any]]:
         """Attach precomputed Doppler curves and summary shift metrics to pass dicts."""
         for pass_info in passes:
-            curve = self.compute_doppler_curve(tle, pass_info, nominal_freq_hz, step_s=step_s)
+            curve = self.compute_doppler_curve(
+                tle, pass_info, nominal_freq_hz, step_s=step_s
+            )
             pass_info["nominal_freq_hz"] = float(nominal_freq_hz)
             pass_info["doppler_curve"] = curve
             if curve:
@@ -452,9 +479,13 @@ class PassPredictor:
         if "max_el_az" in pass_info:
             desc_parts.append(f"Azimuth at TCA: {pass_info['max_el_az']:.1f} deg")
         if "nominal_freq_hz" in pass_info:
-            desc_parts.append(f"Nominal Freq: {pass_info['nominal_freq_hz'] / 1e6:.4f} MHz")
+            desc_parts.append(
+                f"Nominal Freq: {pass_info['nominal_freq_hz'] / 1e6:.4f} MHz"
+            )
         if "max_doppler_shift_hz" in pass_info:
-            desc_parts.append(f"Max Doppler Shift: {pass_info['max_doppler_shift_hz']:+.1f} Hz")
+            desc_parts.append(
+                f"Max Doppler Shift: {pass_info['max_doppler_shift_hz']:+.1f} Hz"
+            )
 
         event_lines = [
             "BEGIN:VEVENT",
@@ -481,7 +512,10 @@ class PassPredictor:
         """Convert predicted passes into SatSDR-Universal PassScheduler job payloads."""
         jobs: List[Dict[str, Any]] = []
         for p in passes:
-            defaults = resolve_satsdr_defaults(p["satellite"], sat_config_path=sat_config_path) or {}
+            defaults = (
+                resolve_satsdr_defaults(p["satellite"], sat_config_path=sat_config_path)
+                or {}
+            )
             resolved_decoder = decoder or p.get("decoder") or defaults.get("decoder")
             resolved_freq = (
                 frequency
@@ -596,7 +630,9 @@ def _load_station_settings(config_path: str) -> Dict[str, Any]:
     return {}
 
 
-def _resolve_tle_for_cli(sat_name: str, tle_file: Optional[str]) -> Optional[Dict[str, Any]]:
+def _resolve_tle_for_cli(
+    sat_name: str, tle_file: Optional[str]
+) -> Optional[Dict[str, Any]]:
     """Fetch or load a TLE dictionary for CLI usage."""
     from src.tle.fetcher import TLEFetcher
 
@@ -613,29 +649,51 @@ def main(argv: Optional[List[str]] = None) -> int:
     """CLI entry point for pass prediction, export, and SatSDR handoff."""
     parser = argparse.ArgumentParser(description="Satellite Pass Predictor & Exporter")
     parser.add_argument("--sat", required=True, help="Satellite name (e.g. 'NOAA 19')")
-    parser.add_argument("--hours", type=float, default=24.0, help="Hours ahead to predict")
-    parser.add_argument("--step", type=float, default=10.0, help="Prediction step in seconds")
-    parser.add_argument("--config", default="configs/station.yaml", help="Station YAML config")
+    parser.add_argument(
+        "--hours", type=float, default=24.0, help="Hours ahead to predict"
+    )
+    parser.add_argument(
+        "--step", type=float, default=10.0, help="Prediction step in seconds"
+    )
+    parser.add_argument(
+        "--config", default="configs/station.yaml", help="Station YAML config"
+    )
     parser.add_argument("--tle-file", default=None, help="Optional local TLE file")
-    parser.add_argument("--lat", type=float, default=None, help="Observer latitude override")
-    parser.add_argument("--lon", type=float, default=None, help="Observer longitude override")
-    parser.add_argument("--alt", type=float, default=None, help="Observer altitude (m) override")
-    parser.add_argument("--min-el", type=float, default=None, help="Minimum elevation (deg)")
-    parser.add_argument("--nominal-freq", type=float, default=None, help="Nominal freq in Hz")
-    parser.add_argument("--doppler-step", type=float, default=5.0, help="Doppler curve step (s)")
+    parser.add_argument(
+        "--lat", type=float, default=None, help="Observer latitude override"
+    )
+    parser.add_argument(
+        "--lon", type=float, default=None, help="Observer longitude override"
+    )
+    parser.add_argument(
+        "--alt", type=float, default=None, help="Observer altitude (m) override"
+    )
+    parser.add_argument(
+        "--min-el", type=float, default=None, help="Minimum elevation (deg)"
+    )
+    parser.add_argument(
+        "--nominal-freq", type=float, default=None, help="Nominal freq in Hz"
+    )
+    parser.add_argument(
+        "--doppler-step", type=float, default=5.0, help="Doppler curve step (s)"
+    )
     parser.add_argument(
         "--export-format",
         choices=("table", "json", "csv", "ics"),
         default="table",
         help="Output format (default: table)",
     )
-    parser.add_argument("--output", default=None, help="Output file path for exported schedule")
+    parser.add_argument(
+        "--output", default=None, help="Output file path for exported schedule"
+    )
     parser.add_argument(
         "--handoff-satsdr",
         action="store_true",
         help="Queue predicted passes directly into SatSDR-Universal PassScheduler",
     )
-    parser.add_argument("--decoder", default=None, help="Decoder name for SatSDR handoff")
+    parser.add_argument(
+        "--decoder", default=None, help="Decoder name for SatSDR handoff"
+    )
     args = parser.parse_args(argv)
 
     cfg = _load_station_settings(args.config)
@@ -645,7 +703,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     lat = args.lat if args.lat is not None else station_cfg.get("latitude", 0.0)
     lon = args.lon if args.lon is not None else station_cfg.get("longitude", 0.0)
     alt = args.alt if args.alt is not None else station_cfg.get("altitude", 0.0)
-    min_el = args.min_el if args.min_el is not None else tracking_cfg.get("min_elevation", MIN_ELEVATION)
+    min_el = (
+        args.min_el
+        if args.min_el is not None
+        else tracking_cfg.get("min_elevation", MIN_ELEVATION)
+    )
     station_name = station_cfg.get("name", "Ground Station")
 
     tle = _resolve_tle_for_cli(args.sat, args.tle_file)
@@ -663,7 +725,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     )
 
     if args.export_format == "json":
-        text = predictor.export_json(passes, output_path=args.output, station_name=station_name)
+        text = predictor.export_json(
+            passes, output_path=args.output, station_name=station_name
+        )
         if not args.output:
             print(text)
     elif args.export_format == "csv":
@@ -671,7 +735,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         if not args.output:
             print(text, end="")
     elif args.export_format == "ics":
-        text = predictor.export_ics(passes, output_path=args.output, station_name=station_name)
+        text = predictor.export_ics(
+            passes, output_path=args.output, station_name=station_name
+        )
         if not args.output:
             print(text, end="")
     else:
@@ -681,7 +747,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         scheduler = predictor.handoff_to_satsdr(
             passes, decoder=args.decoder, frequency=args.nominal_freq
         )
-        log.info("Queued %d pass(es) into SatSDR PassScheduler.", len(scheduler.pass_queue))
+        log.info(
+            "Queued %d pass(es) into SatSDR PassScheduler.", len(scheduler.pass_queue)
+        )
 
     return 0
 

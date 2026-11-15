@@ -6,8 +6,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
-
-from src.tracker.predict import PassPredictor, main as predict_main, resolve_satsdr_defaults
+from src.tracker.predict import PassPredictor, resolve_satsdr_defaults
+from src.tracker.predict import main as predict_main
 
 ISS_TLE = {
     "name": "ISS (ZARYA)",
@@ -50,13 +50,16 @@ def test_predict_with_start_time_and_doppler_curve():
     assert curve[-1]["timestamp"] == first["los"].isoformat()
     # Doppler shift decreases from positive (approaching) toward negative (receding)
     assert curve[0]["doppler_shift_hz"] > curve[-1]["doppler_shift_hz"]
-    assert first["max_doppler_shift_hz"] == max(
-        curve, key=lambda pt: abs(pt["doppler_shift_hz"])
-    )["doppler_shift_hz"]
+    assert (
+        first["max_doppler_shift_hz"]
+        == max(curve, key=lambda pt: abs(pt["doppler_shift_hz"]))["doppler_shift_hz"]
+    )
 
 
 def test_export_json_csv_ics(tmp_path):
-    predictor = PassPredictor(obs_lat=13.0827, obs_lon=80.2707, obs_alt=6.0, min_elevation=5.0)
+    predictor = PassPredictor(
+        obs_lat=13.0827, obs_lon=80.2707, obs_alt=6.0, min_elevation=5.0
+    )
     passes = predictor.predict(
         ISS_TLE,
         hours_ahead=24.0,
